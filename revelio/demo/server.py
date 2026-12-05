@@ -112,8 +112,11 @@ class Engine:
         import torch
 
         from revelio import RevelioPipeline
+        from revelio.klein import RevelioPipeline as KleinPipeline
         self.torch = torch
         self.pipe = RevelioPipeline.from_pretrained(weights, merge=merge, noise_gpu=noise_gpu)
+        if not isinstance(self.pipe, KleinPipeline):      # multi-turn latent carry, the gallery's seeds: klein-9B
+            raise SystemExit(f"{weights}: the demo runs the klein-9B weights (chih-hao-lin/revelio-klein-9b)")
 
     def _t(self) -> float:
         self.torch.cuda.synchronize()

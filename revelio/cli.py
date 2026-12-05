@@ -1,6 +1,7 @@
 """Edit one image from the command line.
 
     revelio-edit --weights <dir or HF repo> --image in.jpg --prompt "make the car red" --seed 0 --out out/
+    (klein-9B or FLUX.1-Kontext-dev weights: the model is read from the weights' config.json)
     -> out/edit.png, out/map.png (the predicted edit map over the input), out/map.npy
 
 --map <file.npy or .png>: run the edit on this map instead of the predicted one (a .png: white = edit, any size).
@@ -36,11 +37,11 @@ def main():
     ap.add_argument("--map", default=None, help="edit with this map (.npy on the 16 px token grid, or a mask image)")
     ap.add_argument("--out", default="out")
     ap.add_argument("--merge", action="store_true",
-                    help="merge the LoRAs into the weights: ~3%% faster, ~54 GB GPU memory instead of ~42 GB, "
-                         "not bitwise equal to the paper")
+                    help="merge the LoRAs into the weights: faster, ~12 GB more GPU memory (see the README: "
+                         "reproducing the paper's results)")
     ap.add_argument("--noise-gpu", default=None,
-                    help='draw the seed noise of this GPU type (a key of revelio.cuda_randn.GPUS), e.g. "NVIDIA RTX PRO '
-                         '6000 Blackwell Server Edition" for the paper\'s noise; default: this GPU\'s own')
+                    help='draw the seed noise of this GPU type (a key of revelio.cuda_randn.GPUS), e.g. "NVIDIA RTX '
+                         'PRO 6000 Blackwell Server Edition" for the paper\'s noise; default: this GPU\'s own')
     a = ap.parse_args()
 
     pipe = RevelioPipeline.from_pretrained(a.weights, merge=a.merge, noise_gpu=a.noise_gpu)
