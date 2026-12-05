@@ -1,6 +1,7 @@
-"""Revelio's two LoRAs (map predictor, sparse executor) on one klein-9B transformer, switched per call.
+"""Revelio's two LoRAs (map predictor, sparse executor) on one transformer, switched per call.
 
-Both target the same Linear layers (attention projections). Two ways to run them:
+On klein-9B and Kontext both target the same Linear layers (attention projections); on EditAnything the executor also
+targets the feed-forward layers. Two ways to run them:
 
 ``MergedLoRA``            each LoRA merged into its own bf16 copy of the targeted weights, W' = W + (alpha / r) B A
                           computed in fp32; ``use(name)`` points the layers at a set, no copy. The base weights are
@@ -35,6 +36,7 @@ def load_lora(path: str):
 
 def _linear(tr, path: str) -> nn.Linear:
     m = tr.get_submodule(path)
+    m = getattr(m, "base_layer", m)          # under a LoRALinear (EditAnything: the unmerged predictor's layers)
     assert isinstance(m, nn.Linear), (path, type(m))
     return m
 
@@ -64,11 +66,17 @@ class MergedLoRA:
         self.use(next(iter(self.sets)))
         self.base = None
 
-    def use(self, name: str):
+    def use(self, name: str | None):
+        """Point the targeted layers at a merged set; None: the base weights (unless freed)."""
         if name == self.cur:
             return
-        for path, W in self.sets[name].items():
-            _linear(self.tr, path).weight.data = W
+        if name is None:
+            assert self.base is not None, "base weights freed"
+            for path, W in self.base.items():
+                _linear(self.tr, path).weight.data = W
+        else:
+            for path, W in self.sets[name].items():
+                _linear(self.tr, path).weight.data = W
         self.cur = name
 
 
@@ -99,6 +107,8 @@ class LoRALinear(nn.Module):
 
 
 class UnmergedLoRA:
+    """dtype of A, B: bf16 (klein, Kontext: the paper's adapters) or fp32 (EditAnything's adapters, x up-cast)."""
+
     def __init__(self, tr, dtype=torch.bfloat16):
         self.tr, self.dtype = tr, dtype
         self.layers: dict[str, LoRALinear] = {}
@@ -116,7 +126,7 @@ class UnmergedLoRA:
             dev = self.layers[path].weight.device
             self.layers[path].loras[name] = (A.to(dev, self.dtype), B.to(dev, self.dtype), scale)
 
-    def use(self, name: str):
+    def use(self, name: str | None):
         if name == self.cur:
             return
         for layer in self.layers.values():

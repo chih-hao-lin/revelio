@@ -5,7 +5,7 @@ build-backend = "setuptools.build_meta"
 [project]
 name = "revelio"
 version = "0.1.0"
-description = "Revelio: fast, faithful image editing with sparse edit maps"
+description = "Revelio: fast, faithful image and video editing with sparse edit maps"
 readme = "README.md"
 license = "Apache-2.0"            # the code; the weights follow their base models' licenses (see README)
 license-files = ["LICENSE"]
@@ -24,6 +24,13 @@ dependencies = [
 
 [project.optional-dependencies]
 demo = ["fastapi", "uvicorn", "python-multipart"]
+# EditAnything (LTX-2.5) video editing: the official LTX-2 packages at the tested commit (Gemma 4 needs transformers 5)
+video = [
+    "ltx-core @ git+https://github.com/Lightricks/LTX-2.git@4f52161#subdirectory=packages/ltx-core",
+    "ltx-pipelines @ git+https://github.com/Lightricks/LTX-2.git@4f52161#subdirectory=packages/ltx-pipelines",
+    "transformers>=5",
+    "av",
+]
 
 [project.urls]
 Homepage = "https://chih-hao-lin.github.io/revelio-page/"

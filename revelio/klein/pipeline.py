@@ -180,15 +180,18 @@ class RevelioPipeline:
     def from_pretrained(cls, weights: str, base: str | None = None, device: str = "cuda", merge: bool = False, **kw):
         """weights: a local directory or a Hugging Face repo id holding Revelio's weights. base: the FLUX.2-klein-9B
         repo (default: the one in config.json); it is gated, so log in to Hugging Face first. Weights of another base
-        model (config.json "model", e.g. "kontext") load that model's pipeline (``revelio.kontext``). merge: see
-        ``__init__``."""
-        from diffusers import Flux2KleinPipeline
+        model (config.json "model": "kontext", "editanything") load that model's pipeline (``revelio.kontext``,
+        ``revelio.video``). merge: see ``__init__``."""
         wd = _weights_dir(weights)
         with open(os.path.join(wd, "config.json")) as f:
             cfg = json.load(f)
         if cfg.get("model", "klein") == "kontext":
             from revelio.kontext import RevelioPipeline as KontextPipeline
             return KontextPipeline.from_pretrained(wd, base, device, merge, **kw)
+        if cfg.get("model") == "editanything":
+            from revelio.video import RevelioVideoPipeline
+            return RevelioVideoPipeline.from_pretrained(wd, device, merge, **kw)
+        from diffusers import Flux2KleinPipeline
         base = base or cfg["base_model"]
         pipe = Flux2KleinPipeline.from_pretrained(base, torch_dtype=torch.bfloat16).to(device)
         assert pipe.config.is_distilled, f"{base}: expected the distilled (4-step) klein-9B"
