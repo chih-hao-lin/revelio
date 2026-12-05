@@ -1,0 +1,43 @@
+[build-system]
+requires = ["setuptools>=77"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "revelio"
+version = "0.1.0"
+description = "Revelio: fast, faithful image editing with sparse edit maps"
+readme = "README.md"
+license = "Apache-2.0"            # the code; the weights follow their base models' licenses (see README)
+license-files = ["LICENSE"]
+requires-python = ">=3.10"
+dependencies = [
+    "torch>=2.8",
+    # tested with diffusers main at 4bc1c59 (0.38.0.dev0): Flux2KleinPipeline and the Flux2 attention processors
+    "diffusers @ git+https://github.com/huggingface/diffusers.git@4bc1c59a670470e6cf1cdb84a41c19949e3ed77e",
+    "transformers>=4.56",
+    "accelerate",
+    "safetensors",
+    "huggingface_hub",
+    "numpy",
+    "pillow",
+]
+
+[project.optional-dependencies]
+demo = ["fastapi", "uvicorn", "python-multipart"]
+
+[project.urls]
+Homepage = "https://chih-hao-lin.github.io/revelio-page/"
+Repository = "https://github.com/chih-hao-lin/revelio"
+
+[project.scripts]
+revelio-edit = "revelio.cli:main"
+revelio-demo = "revelio.demo.server:main"
+
+[tool.setuptools.packages.find]
+include = ["revelio*"]
+
+[tool.setuptools.package-data]
+"revelio.demo" = ["static/*"]
+
+[tool.ruff]
+line-length = 120
