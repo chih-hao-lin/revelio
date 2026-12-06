@@ -34,8 +34,10 @@ pip install -e ".[demo]"     # Python >= 3.10, PyTorch >= 2.8 with CUDA
 hf auth login                # the base models are gated: accept their licenses on Hugging Face first
 ```
 
-Video editing (EditAnything) runs on the official LTX-2 packages, which need `transformers>=5`. Install it in its own
-environment: `pip install -e ".[video]"`.
+Video editing (EditAnything) runs on the official LTX-2 packages: `pip install -e ".[video]"`. They need torchaudio,
+so install torch, torchvision and torchaudio together from PyTorch's index for your CUDA version first, e.g.
+`pip install torch torchvision torchaudio --index-url https://download.pytorch.org/whl/cu128` (a torchaudio from PyPI
+can be built for another CUDA version and fail to load). They pin `transformers` to 5.8-5.14.
 
 ## Usage
 
@@ -72,8 +74,9 @@ out.save("edit.mp4")
 out.save_map("map.mp4")                                             # the predicted edit map, in orange
 ```
 
-Clips are edited at 704 x 384 and 73 frames (24 fps), as the LoRAs were trained: other clips are resized to cover that
-size, center-cropped and cut to their first 73 frames. The map is a (10, 12, 22) grid of latent tokens (latent frames
+Clips are edited at 704 x 384 and 73 frames (24 fps), as the LoRAs were trained: the edit takes a clip's first 3 s at
+24 fps (at another frame rate, the frame nearest in time, so the edit keeps the clip's speed), resized to cover
+704 x 384 and center-cropped (a portrait clip: its middle band). Shorter clips are refused. The map is a (10, 12, 22) grid of latent tokens (latent frames
 x rows x columns, 32 x 32 px each); pass your own as `pipe(video, prompt, seed, mask=...)`. It downloads LTX-2.5
 (gated: accept its license on Hugging Face) and the EditAnything v2 LoRA.
 
@@ -94,6 +97,37 @@ edit. You can redraw the map, change the seed, or continue from the result. `--s
 PATH (no account needed). The server runs one edit at a time in a queue, rate-limits visitors and filters NSFW
 images. It stores nothing unless you pass `--save-dir`.
 
+## ComfyUI
+
+The repository is also a [ComfyUI](https://github.com/comfyanonymous/ComfyUI) custom node pack, for all three models:
+
+```bash
+cd ComfyUI/custom_nodes
+git clone https://github.com/chih-hao-lin/revelio.git
+pip install -e ./revelio      # with ComfyUI's Python; for video ".[video]" (see Installation)
+```
+
+Restart ComfyUI and drop a workflow from [`workflows/`](workflows) onto the canvas, then pick your own image or video
+in its Load node:
+
+- `revelio_image_edit.json`: edit an image with Klein-9B (Kontext: change the loader's weights);
+- `revelio_map_control.json`: edit where you paint, in Load Image's mask editor (right-click the image);
+- `revelio_video_edit.json`: Load Video -> Get Video Components -> Revelio Edit (video) -> Create Video -> Save Video;
+  Get Video Components' fps goes to the edit node, which takes the clip's first 3 s at 24 fps (see Video above).
+
+The nodes (category Revelio): **Revelio Loader** (weights: a Hugging Face repo or a folder; merge; the paper's seed
+noise for image models; the text encoder's device and local LTX-2.5 files for video), **Revelio Edit Map** (the
+predicted map as a mask, to touch up), **Revelio Edit (image)** and **Revelio Edit (video)** (the edit, its map as a
+mask and the orange overlay; an optional mask replaces the predicted map).
+
+The nodes run this package, so an image edit equals the Python API's and the CLI's. For video, ComfyUI's Load Video
+converts colors slightly differently from the CLI's reader, so an edit can differ slightly from
+`revelio-edit --video` on the same file. The model is loaded outside ComfyUI's model management, at the GPU memory in
+the Notes below, not through ComfyUI's fp8 / GGUF offloading: Klein-9B and Kontext need a 48 GB GPU, EditAnything
+32 GB. One model is kept loaded at a time. The video extra pins `transformers` to 5.8-5.14 and `huggingface_hub` below
+2 in ComfyUI's environment. Like ComfyUI's own FLUX nodes, the nodes do not filter content: the FLUX licenses require
+filtering outputs you distribute (see License).
+
 ## Notes
 
 - **GPU memory:** about 42 GB with Klein-9B and 41 GB with Kontext (a 48 GB GPU is enough). Inputs are resized to at
@@ -112,8 +146,8 @@ images. It stores nothing unless you pass `--save-dir`.
   `noise_gpu="NVIDIA RTX PRO 6000 Blackwell Server Edition"` (CLI: `--noise-gpu`) draws the paper's noise on any GPU,
   as the demo does by default. EditAnything draws its noise on the CPU (the same on every GPU) and ran the sparse
   editor merged: `merge=True` with `bf16_weights=True` (about 70 GB, 92 GB while a new prompt is encoded on the GPU)
-  gives the paper's maps and latents bitwise on an RTX PRO 6000. The default (unmerged) gives the same maps and edits that
-  differ slightly through bf16 rounding.
+  gives the paper's maps and latents bitwise on an RTX PRO 6000. The default (unmerged) gives the same maps and edits
+  that differ slightly through bf16 rounding.
 
 ## License
 

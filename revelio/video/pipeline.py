@@ -5,8 +5,9 @@
     out = pipe("input.mp4", "Add an elephant walking along the road.", seed=0)
     out.save("edit.mp4"); out.save_map("map.mp4")
 
-Clips are edited at 704 x 384, 73 frames (24 fps), as the LoRAs were trained: ``prepare`` resizes a clip to cover
-704 x 384, crops the centre and takes its first 73 frames. The edit map is a binary grid of latent tokens,
+Clips are edited at 704 x 384, 73 frames (24 fps), as the LoRAs were trained: ``prepare`` takes the clip's first 3 s
+at 24 fps (another frame rate: the nearest frame in time), resizes them to cover 704 x 384 and crops the centre (a
+portrait clip: its middle band). The edit map is a binary grid of latent tokens,
 (10, 12, 22) = (latent frames, rows, columns): a token covers 32 x 32 px; latent frame 0 covers frame 0 and latent
 frame t > 0 covers frames 8t - 7 .. 8t.
 
@@ -67,6 +68,24 @@ def map_video(src: np.ndarray, mask: np.ndarray, color=(255, 140, 0), alpha: flo
     return v.round().clip(0, 255).astype(np.uint8)
 
 
+def frame_indices(n: int, fps: float | None = None) -> np.ndarray:
+    """The frames of an n-frame clip at ``fps`` that make the 73 edited frames at 24 fps: the nearest in time (the first
+    73 at 24 fps or fps None). Raises ValueError for a clip shorter than that (3 s)."""
+    r = 1.0 if fps is None or abs(fps - FPS) < 1e-3 else fps / FPS
+    idx = np.floor(np.arange(T) * r + 0.5).astype(int)
+    if idx[-1] >= n:
+        at = f" ({n / fps:.1f} s at {fps:g} fps)" if fps else ""
+        raise ValueError(f"Revelio's video model edits {T} frames at {FPS:g} fps ({(T - 1) / FPS:g} s); this clip has "
+                         f"{n} frames{at}")
+    return idx
+
+
+def video_fps(path: str) -> float:
+    import av
+    with av.open(str(path)) as c:
+        return float(c.streams.video[0].average_rate)
+
+
 def read_video(path: str, n: int | None = None) -> tuple[np.ndarray, float]:
     """-> uint8 (T, H, W, 3), fps."""
     import av
@@ -80,29 +99,48 @@ def read_video(path: str, n: int | None = None) -> tuple[np.ndarray, float]:
     return np.stack(frames), fps
 
 
-def write_video(path: str, frames: np.ndarray, fps: float = FPS, crf: int = 12):
-    """frames uint8 (T, H, W, 3) -> H.264 yuv420p."""
+def write_video(path: str, frames: np.ndarray, fps: float = FPS, crf: int = 12, lossless: bool = False):
+    """frames uint8 (T, H, W, 3) -> H.264 yuv420p; lossless: RGB H.264 (libx264rgb, qp 0), which decodes back to these
+    exact frames (``read_video``, and LTX's own reader: PyAV's RGB conversion of an RGB stream is the identity)."""
     import av
     os.makedirs(os.path.dirname(os.path.abspath(path)), exist_ok=True)
     with av.open(str(path), "w") as c:
-        s = c.add_stream("libx264", rate=round(fps))
-        s.width, s.height, s.pix_fmt = frames.shape[2], frames.shape[1], "yuv420p"
-        s.options = {"crf": str(crf), "preset": "medium", "threads": "8"}
+        s = c.add_stream("libx264rgb" if lossless else "libx264", rate=round(fps))
+        s.width, s.height, s.pix_fmt = frames.shape[2], frames.shape[1], "rgb24" if lossless else "yuv420p"
+        s.options = ({"qp": "0", "preset": "veryfast", "threads": "8"} if lossless else
+                     {"crf": str(crf), "preset": "medium", "threads": "8"})
         for fr in frames:
             c.mux(s.encode(av.VideoFrame.from_ndarray(np.ascontiguousarray(fr), format="rgb24")))
         c.mux(s.encode())
 
 
+def _fit_box(h: int, w: int) -> tuple[int, int, int, int]:
+    """The resize (rw, rh) that covers 704 x 384 and the centre crop's corner (x0, y0) for an h x w clip."""
+    s = max(W / w, H / h)
+    rw, rh = max(W, round(w * s)), max(H, round(h * s))
+    return rw, rh, (rw - W) // 2, (rh - H) // 2
+
+
 def fit_frames(frames: np.ndarray) -> np.ndarray:
     """Resize (Lanczos) to cover 704 x 384, crop the centre, keep the first 73 frames."""
     from PIL import Image
-    assert len(frames) >= T, f"the clip has {len(frames)} frames, {T} needed"
-    h, w = frames.shape[1:3]
-    s = max(W / w, H / h)
-    rw, rh = max(W, round(w * s)), max(H, round(h * s))
-    x0, y0 = (rw - W) // 2, (rh - H) // 2
+    frame_indices(len(frames))          # ValueError for fewer than 73 frames
+    rw, rh, x0, y0 = _fit_box(*frames.shape[1:3])
     return np.stack([np.asarray(Image.fromarray(f).resize((rw, rh), Image.LANCZOS))[y0:y0 + H, x0:x0 + W]
                      for f in frames[:T]])
+
+
+def fit_mask(mask: np.ndarray) -> np.ndarray:
+    """A pixel mask of the input clip, (h, w) for every frame or (n, h, w) per frame (n >= 73), through the same resize
+    and crop as ``fit_frames`` -> bool (T, 384, 704) or (384, 704); a pixel is set where the resized mask is >= 0.5."""
+    from PIL import Image
+    m = np.asarray(mask, np.float32)
+    frames = m[None] if m.ndim == 2 else m[:T]
+    assert len(frames) in (1, T), f"mask of {len(m)} frames: give one, or one per frame (>= {T})"
+    rw, rh, x0, y0 = _fit_box(*frames.shape[1:3])
+    out = np.stack([np.asarray(Image.fromarray(f, mode="F").resize((rw, rh), Image.BILINEAR))[y0:y0 + H, x0:x0 + W]
+                    for f in frames]) >= 0.5
+    return out[0] if m.ndim == 2 else out
 
 
 @dataclass
@@ -214,21 +252,26 @@ class RevelioVideoPipeline:
         return text if text.startswith(self.prefix) else self.prefix + text
 
     @torch.no_grad()
-    def prepare(self, video) -> PreparedClip:
-        """video: a file path or uint8 frames (T, H, W, 3). A 704 x 384 file with >= 73 frames is read as is (its
-        first 73 frames); anything else is fitted (``fit_frames``) and written to a temporary H.264 file."""
+    def prepare(self, video, fps: float | None = None) -> PreparedClip:
+        """video: a file path or uint8 frames (T, H, W, 3); fps: its frame rate (default: a file's own, 24 for frames).
+        The edit takes its first 3 s at 24 fps (``frame_indices``; ValueError for a shorter clip). A 704 x 384 file at
+        24 fps is read as is (its first 73 frames); anything else is fitted (``fit_frames``, a no-op at 704 x 384) and
+        written to a temporary lossless file, so the edit sees exactly those frames."""
         tmp = None
         if isinstance(video, (str, os.PathLike)):
-            src, _ = read_video(str(video), T)
             path = str(video)
+            fps = video_fps(path) if fps is None else fps
+            src, _ = read_video(path, int(frame_indices(10 ** 9, fps)[-1]) + 1)
         else:
             src, path = np.asarray(video), None
-        if path is None or src.shape[1:3] != (H, W) or len(src) < T:
+        resample = fps is not None and abs(fps - FPS) >= 1e-3
+        src = src[frame_indices(len(src), fps)]
+        if path is None or resample or src.shape[1:3] != (H, W):
             src = fit_frames(src)
             tmp = tempfile.TemporaryDirectory(prefix="revelio_")
             path = os.path.join(tmp.name, "clip.mp4")
-            write_video(path, src)
-            src, _ = read_video(path, T)         # the frames the pipeline will read (after H.264)
+            write_video(path, src, lossless=True)
+            src, _ = read_video(path, T)         # the frames the pipeline will read (the same: lossless)
         s = self.ed.capture(path, seed=0)
         v, n = s["video"], s["video"].latent.shape[1] // 2
         assert n == int(np.prod(GRID)), f"{n} output tokens, expected {int(np.prod(GRID))}"
@@ -338,10 +381,10 @@ class RevelioVideoPipeline:
         """The edit on ``mask``: uint8 frames (73, 384, 704, 3)."""
         return self.decode(p, seed, self.execute_latent(p, prompt, seed, mask))
 
-    def __call__(self, video, prompt: str, seed: int = 0, mask=None) -> VideoEditResult:
-        """Edit ``video`` (a path or frames). mask: an edit map of your own (GRID, > 0 = edit; a pixel mask:
-        ``mask_to_tokens``) instead of the predicted one."""
-        p = video if isinstance(video, PreparedClip) else self.prepare(video)
+    def __call__(self, video, prompt: str, seed: int = 0, mask=None, fps: float | None = None) -> VideoEditResult:
+        """Edit ``video`` (a path, frames or a ``prepare``d clip; fps: see ``prepare``). mask: an edit map of your own
+        (GRID, > 0 = edit; a pixel mask: ``mask_to_tokens``) instead of the predicted one."""
+        p = video if isinstance(video, PreparedClip) else self.prepare(video, fps)
         prob = None
         if mask is None:
             prob = self.predict_p(p, prompt, seed)

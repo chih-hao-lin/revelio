@@ -37,7 +37,7 @@ def main():
     ap.add_argument("--weights", required=True, help="Revelio weights: a local directory or a Hugging Face repo id")
     src = ap.add_mutually_exclusive_group(required=True)
     src.add_argument("--image")
-    src.add_argument("--video", help="a video (EditAnything weights): edited at 704 x 384, its first 73 frames")
+    src.add_argument("--video", help="a video (EditAnything weights): its first 3 s at 24 fps, edited at 704 x 384 (centre crop)")
     ap.add_argument("--prompt", required=True)
     ap.add_argument("--seed", type=int, default=0)
     ap.add_argument("--map", default=None, help="edit with this map (.npy on the token grid: 16 px for images, (10, 12, 22) for a video; or a mask image)")
