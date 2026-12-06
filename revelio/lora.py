@@ -1,7 +1,7 @@
-"""Revelio's two LoRAs (map predictor, sparse executor) on one transformer, switched per call.
+"""Revelio's two LoRAs (map predictor, sparse editor) on one transformer, switched per call.
 
-On klein-9B and Kontext both target the same Linear layers (attention projections); on EditAnything the executor also
-targets the feed-forward layers. Two ways to run them:
+On klein-9B and Kontext both target the same Linear layers (attention projections); on EditAnything the sparse editor
+also targets the feed-forward layers. Two ways to run them:
 
 ``MergedLoRA``            each LoRA merged into its own bf16 copy of the targeted weights, W' = W + (alpha / r) B A
                           computed in fp32; ``use(name)`` points the layers at a set, no copy. The base weights are

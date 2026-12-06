@@ -9,7 +9,7 @@ The same steps as on klein-9B (``revelio.klein``), each also callable on its own
                                   encode it and its half-resolution copy (cached)
     predict(prep, text, seed)     -> k (h*w,) uint8 in {0, 4}: one forward of the predictor LoRA at the first step, on
                                   the seed's noise, against the half-resolution reference
-    execute(prep, text, seed, k)  -> edit RGB: the sparse executor LoRA, 28 steps on the tokens with k > 0, against the
+    execute(prep, text, seed, k)  -> edit RGB: the sparse editor LoRA, 28 steps on the tokens with k > 0, against the
                                   mixed reference (full resolution near the edit, half resolution elsewhere); the
                                   reference K/V recorded at the first step and refreshed at steps 7, 14 and 21
 

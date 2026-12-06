@@ -8,7 +8,7 @@
 
 <sup>1</sup>University of Illinois Urbana-Champaign &nbsp; <sup>2</sup>Pixocial &nbsp; <sub>†Now at Zeromatter &nbsp; *Now at Inspiren</sub>
 
-[Project Page](https://chih-hao-lin.github.io/revelio-page/) | Paper (coming soon) | [Demo](https://huggingface.co/spaces/chih-hao-lin/revelio) | [🤗 Hugging Face](https://huggingface.co/chih-hao-lin)
+[Project Page](https://chih-hao-lin.github.io/revelio-page/) | Paper (coming soon) | [Code](https://github.com/chih-hao-lin/revelio) | [Demo](https://huggingface.co/spaces/chih-hao-lin/revelio) | [🤗 Hugging Face](https://huggingface.co/collections/chih-hao-lin/revelio-6b13c56d081f6c966ba889b6)
 
 <img src="assets/teaser.jpg" width="100%" alt="Revelio teaser">
 
@@ -102,7 +102,7 @@ images. It stores nothing unless you pass `--save-dir`.
   7 s per new prompt, 26 GB of CPU RAM). `bf16_weights=True` holds the transformer in bf16 instead: 22 GB more, sparse
   steps ~20% faster, the same results bitwise.
 - **Speed:** on an RTX PRO 6000, about 1 s per edit with Klein-9B and 6-8 s with Kontext (28 steps), depending on
-  the size of the edit. An EditAnything edit takes about 0.8 s for the map, 1.5-2.5 s for the sparse executor and
+  the size of the edit. An EditAnything edit takes about 0.8 s for the map, 1.5-2.5 s for the sparse editor and
   2 s to decode the video (the stock 8-step edit: about 5.3 s before decoding).
 - **Reproducing the paper's results:** the LoRAs run unmerged by default, to fit 48 GB GPUs.
   `merge=True` (CLI: `--merge`) merges them into the weights instead: about 12 GB more GPU memory, faster (Klein-9B
@@ -110,9 +110,9 @@ images. It stores nothing unless you pass `--save-dir`.
   Kontext merged, so those settings reproduce it bitwise on the same GPU type (an RTX PRO 6000); the other setting
   gives the same maps up to a few tokens and edits that differ only slightly. A seed's noise depends on the GPU type:
   `noise_gpu="NVIDIA RTX PRO 6000 Blackwell Server Edition"` (CLI: `--noise-gpu`) draws the paper's noise on any GPU,
-  as the demo does by default. EditAnything draws its noise on the CPU (the same on every GPU) and ran the executor
-  merged: `merge=True` with `bf16_weights=True` (about 70 GB, 92 GB while a new prompt is encoded on the GPU) gives
-  the paper's maps and latents bitwise on an RTX PRO 6000. The default (unmerged) gives the same maps and edits that
+  as the demo does by default. EditAnything draws its noise on the CPU (the same on every GPU) and ran the sparse
+  editor merged: `merge=True` with `bf16_weights=True` (about 70 GB, 92 GB while a new prompt is encoded on the GPU)
+  gives the paper's maps and latents bitwise on an RTX PRO 6000. The default (unmerged) gives the same maps and edits that
   differ slightly through bf16 rounding.
 
 ## License

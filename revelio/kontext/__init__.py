@@ -1,4 +1,4 @@
-"""Revelio on FLUX.1-Kontext-dev (28 steps): edit-map predictor + sparse executor LoRAs."""
+"""Revelio on FLUX.1-Kontext-dev (28 steps): edit-map predictor + sparse editor LoRAs."""
 
 from revelio.kontext.pipeline import Prepared, RevelioPipeline
 

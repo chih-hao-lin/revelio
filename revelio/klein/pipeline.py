@@ -8,7 +8,7 @@ Steps, each also callable on its own (the interactive demo shows the map before 
     prepare(image)                fit to <= 1 MP (crop to 16 px), VAE-encode it and its half-resolution copy  (cached)
     predict(prep, text, seed)     -> k (h*w,) uint8 in {0, 4}: one forward of the predictor LoRA on the seed's noise,
                                   against the half-resolution reference
-    execute(prep, text, seed, k)  -> edit RGB: the sparse executor LoRA, 4 steps on the tokens with k > 0, against the
+    execute(prep, text, seed, k)  -> edit RGB: the sparse editor LoRA, 4 steps on the tokens with k > 0, against the
                                   mixed reference (full resolution near the edit, half resolution elsewhere), the
                                   reference K/V recorded at the first step and reused
 
@@ -169,7 +169,8 @@ class RevelioPipeline:
         self.head.load_state_dict({k[len("head."):]: v for k, v in head_sd.items()})
         self.head.eval()
         self.thr = float(pc["thr"])
-        # each LoRA's forward precision, as in its training: the predictor under bf16 autocast, the executor plain bf16
+        # each LoRA's forward precision, as in its training: the predictor under bf16 autocast, the sparse editor in plain
+        # bf16
         self.autocast = {n: cfg[n]["autocast"] for n in ("predictor", "executor")}
         assert all(a in ("bf16", "none") for a in self.autocast.values()), self.autocast
         self.images: OrderedDict[str, Prepared] = OrderedDict()

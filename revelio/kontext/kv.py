@@ -1,4 +1,4 @@
-"""Reference K/V cache with periodic refresh for the FLUX.1-Kontext sparse executor.
+"""Reference K/V cache with periodic refresh for the FLUX.1-Kontext sparse editor.
 
 A Kontext forward runs [txt | x | ref] jointly; the reference rows cost as much as the output tokens. A forward at a
 *refresh* step (and the first forward of an edit) runs the reference and records its post-RoPE K/V in every block; the

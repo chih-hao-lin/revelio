@@ -5,7 +5,7 @@ Two reference token sets beside the full-resolution source tokens ``x_src`` (N =
            ceil(h/2) x ceil(w/2) in row-major block order, at the block's mean position (``half_ids``). The map
            predictor reads it.
     mix    the full-resolution tokens in D = (k > 0 dilated by ``DIL`` tokens), plus the half token of every block with
-           a cell outside D (``mix_ref``): the executor's reference.
+           a cell outside D (``mix_ref``): the sparse editor's reference.
 """
 
 from __future__ import annotations
@@ -17,7 +17,7 @@ import torch
 import torch.nn.functional as F
 from PIL import Image
 
-DIL = 2      # dilation (tokens) of the edit region kept at full resolution in the executor's reference
+DIL = 2      # dilation (tokens) of the edit region kept at full resolution in the sparse editor's reference
 
 
 def block_of(h: int, w: int, p: int, dev) -> torch.Tensor:

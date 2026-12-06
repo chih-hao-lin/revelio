@@ -13,7 +13,7 @@ frame t > 0 covers frames 8t - 7 .. 8t.
 Two LoRAs on the one resident transformer, switched per stage:
     predict   one step-0 forward (sigma 1) with the predictor's LoRA (bf16 autocast), its head on the output tokens'
               final hidden states -> P(k > 0) per token; the map is P > thr (0.5);
-    execute   the sparse executor (its LoRA, plain bf16) on the map's tokens for 8 steps, reference K/V recorded at
+    execute   the sparse editor (its LoRA, plain bf16) on the map's tokens for 8 steps, reference K/V recorded at
               step 0 (``revelio.video.sparse``); every other token keeps the source latent. An empty map returns the
               source.
 Audio: EditAnything denoises a 76-token audio latent jointly (no source audio); the result is video only.
@@ -136,7 +136,7 @@ class RevelioVideoPipeline:
 
         GPU memory: the transformer is held in fp8 (~22 GB; edits peak at ~30 GB, plus the text encoder for a new
         prompt, see ``Editor``). bf16_weights: hold it in bf16 instead (+22 GB; bitwise the same results, sparse steps
-        ~20% faster). merge: the executor's LoRA merged into a bf16 copy of its layers (+26 GB, needs bf16_weights;
+        ~20% faster). merge: the sparse editor's LoRA merged into a bf16 copy of its layers (+26 GB, needs bf16_weights;
         sparse steps ~20% faster still), as the paper's runs: bitwise equal to them on the same GPU type. The predictor
         always runs unmerged, as in the paper."""
         with open(os.path.join(weights_dir, "config.json")) as f:
@@ -289,7 +289,7 @@ class RevelioVideoPipeline:
 
     @torch.no_grad()
     def execute_latent(self, p: PreparedClip, prompt: str, seed: int, mask) -> torch.Tensor:
-        """The sparse executor on ``mask`` (GRID or (N,), > 0 = edit): the final output latent (N, C)."""
+        """The sparse editor on ``mask`` (GRID or (N,), > 0 = edit): the final output latent (N, C)."""
         from ltx_core.components.diffusion_steps import EulerDiffusionStep
         from ltx_core.utils import to_denoised
         from ltx_pipelines.utils.helpers import modality_from_latent_state, post_process_latent
