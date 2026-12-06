@@ -37,7 +37,8 @@ def main():
     ap.add_argument("--weights", required=True, help="Revelio weights: a local directory or a Hugging Face repo id")
     src = ap.add_mutually_exclusive_group(required=True)
     src.add_argument("--image")
-    src.add_argument("--video", help="a video (EditAnything weights): its first 3 s at 24 fps, edited at 704 x 384 (centre crop)")
+    src.add_argument("--video", help="a video (EditAnything weights): its first 3 s at 24 fps, edited at 704 x 384 "
+                                     "(centre crop)")
     ap.add_argument("--prompt", required=True)
     ap.add_argument("--seed", type=int, default=0)
     ap.add_argument("--map", default=None, help="edit with this map (.npy on the token grid: 16 px for images, (10, 12, 22) for a video; or a mask image)")
@@ -50,6 +51,11 @@ def main():
                          'PRO 6000 Blackwell Server Edition" for the paper\'s noise; default: this GPU\'s own')
     a = ap.parse_args()
 
+    if a.video:
+        try:
+            check_clip(a.video)         # before loading the model
+        except (ValueError, OSError) as e:      # too short, or not a readable video
+            ap.error(str(e))
     kw = {"noise_gpu": a.noise_gpu} if a.noise_gpu else {}
     pipe = RevelioPipeline.from_pretrained(a.weights, merge=a.merge, **kw)
     if a.video:
@@ -65,6 +71,13 @@ def main():
     Image.fromarray(map_overlay(r.src_rgb, r.k)).save(os.path.join(a.out, "map.png"))
     np.save(os.path.join(a.out, "map.npy"), r.k.reshape(r.h, r.w))
     print(json.dumps({"edited_tokens": float((r.k > 0).mean()), "times_s": r.times}))
+
+
+def check_clip(path: str):
+    """ValueError for a clip shorter than the edit (3 s at 24 fps)."""
+    from revelio.video.pipeline import frame_indices, read_video, video_fps
+    fps = video_fps(path)
+    frame_indices(len(read_video(path, int(frame_indices(10 ** 9, fps)[-1]) + 1)[0]), fps)
 
 
 def edit_video(pipe, a):

@@ -74,11 +74,11 @@ out.save("edit.mp4")
 out.save_map("map.mp4")                                             # the predicted edit map, in orange
 ```
 
-Clips are edited at 704 x 384 and 73 frames (24 fps), as the LoRAs were trained: the edit takes a clip's first 3 s at
-24 fps (at another frame rate, the frame nearest in time, so the edit keeps the clip's speed), resized to cover
-704 x 384 and center-cropped (a portrait clip: its middle band). Shorter clips are refused. The map is a (10, 12, 22) grid of latent tokens (latent frames
-x rows x columns, 32 x 32 px each); pass your own as `pipe(video, prompt, seed, mask=...)`. It downloads LTX-2.5
-(gated: accept its license on Hugging Face) and the EditAnything v2 LoRA.
+Clips are edited at 704 x 384 and 73 frames (24 fps), as the LoRAs were trained: the edit takes a clip's first 3 s at 24
+fps (at another frame rate, the frame nearest in time, so the edit keeps the clip's speed), resized to cover 704 x 384
+and center-cropped (a portrait clip: its middle band). Shorter clips are refused. The map is a (10, 12, 22) grid of
+latent tokens (latent frames x rows x columns, 32 x 32 px each); pass your own as `pipe(video, prompt, seed, mask=...)`.
+It downloads LTX-2.5 (gated: accept its license on Hugging Face) and the EditAnything v2 LoRA.
 
 Command line: `revelio-edit --weights chih-hao-lin/revelio-klein-9b --image input.jpg --prompt "..." --seed 0 --out out/`
 (`--map mask.png` edits inside a white mask instead of the predicted map; `--video input.mp4` with the EditAnything
@@ -141,13 +141,17 @@ filtering outputs you distribute (see License).
 - **Reproducing the paper's results:** the LoRAs run unmerged by default, to fit 48 GB GPUs.
   `merge=True` (CLI: `--merge`) merges them into the weights instead: about 12 GB more GPU memory, faster (Klein-9B
   ~3%, Kontext ~14%), and pixels that differ slightly through bf16 rounding. The paper ran Klein-9B unmerged and
-  Kontext merged, so those settings reproduce it bitwise on the same GPU type (an RTX PRO 6000); the other setting
-  gives the same maps up to a few tokens and edits that differ only slightly. A seed's noise depends on the GPU type:
+  Kontext merged, so those settings reproduce it bitwise on the same GPU type (an RTX PRO 6000) with the software it
+  ran on: PyTorch 2.10 with CUDA 12.8 (`pip install torch==2.10.0 torchvision==0.25.0 --index-url
+  https://download.pytorch.org/whl/cu128` before installing Revelio) and, for Kontext, transformers 4.56
+  (`pip install transformers==4.56.1 sentencepiece protobuf`; transformers 5 changes CLIP's pooled output slightly).
+  The other setting, or other versions, give maps that agree on about 99.9% of the tokens and edits that differ only
+  slightly. A seed's noise depends on the GPU type:
   `noise_gpu="NVIDIA RTX PRO 6000 Blackwell Server Edition"` (CLI: `--noise-gpu`) draws the paper's noise on any GPU,
   as the demo does by default. EditAnything draws its noise on the CPU (the same on every GPU) and ran the sparse
   editor merged: `merge=True` with `bf16_weights=True` (about 70 GB, 92 GB while a new prompt is encoded on the GPU)
-  gives the paper's maps and latents bitwise on an RTX PRO 6000. The default (unmerged) gives the same maps and edits
-  that differ slightly through bf16 rounding.
+  gives the paper's maps and latents bitwise on an RTX PRO 6000 with PyTorch 2.10. The default (unmerged) gives the
+  same maps and edits that differ slightly through bf16 rounding.
 
 ## License
 
