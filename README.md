@@ -7,7 +7,7 @@
 
 <sup>1</sup>University of Illinois Urbana-Champaign &nbsp; <sup>2</sup>Pixocial &nbsp; <sub>†Now at Zeromatter &nbsp; *Now at Inspiren</sub>
 
-[Project Page](https://chih-hao-lin.github.io/revelio-page/) | Paper (coming soon) | [Code](https://github.com/chih-hao-lin/revelio) | [Demo](https://huggingface.co/spaces/chih-hao-lin/revelio) | [🤗 Hugging Face](https://huggingface.co/collections/chih-hao-lin/revelio-6b13c56d081f6c966ba889b6)
+[Project Page](https://chih-hao-lin.github.io/revelio-page/) | [Paper](https://arxiv.org/abs/2612.11698) | [Code](https://github.com/chih-hao-lin/revelio) | [Demo](https://huggingface.co/spaces/chih-hao-lin/revelio) | [🤗 Hugging Face](https://huggingface.co/collections/chih-hao-lin/revelio-6b13c56d081f6c966ba889b6)
 
 <img src="assets/teaser.jpg" width="100%" alt="Revelio teaser">
 
@@ -207,7 +207,7 @@ of [diffusers](https://github.com/huggingface/diffusers), and `revelio/video/spa
 @article{lin2026fantastic,
   title   = {Fantastic Tokens and Where to Edit Them: Fast, Faithful Editing with Sparse Edit Maps},
   author  = {Lin, Chih-Hao and Huang, Jin and Li, Haoxiang and Wang, Shenlong},
-  journal = {arXiv preprint arXiv:XXXX.XXXXX},
+  journal = {arXiv preprint arXiv:2612.11698},
   year    = {2026}
 }
 ```
