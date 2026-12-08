@@ -1,8 +1,7 @@
 <div align="center">
 
-# Revelio: *Fantastic Tokens and Where to Edit Them*
 
-### Fast, Faithful Editing with Sparse Edit Maps
+<h1> Fantastic Tokens and Where to Edit Them: </br> Fast, Faithful Editing with Sparse Edit Maps</h1>
 
 [Chih-Hao Lin](https://chih-hao-lin.github.io/)<sup>1</sup>, [Jin Huang](https://www.jh5442.com/)<sup>2†</sup>, [Haoxiang Li](https://resume.haoxiang.org/)<sup>2*</sup>, [Shenlong Wang](https://shenlong.web.illinois.edu/)<sup>1</sup>
 
@@ -14,34 +13,67 @@
 
 </div>
 
-Revelio first predicts an **edit map**: the tokens the instruction will change, in one forward pass. It then
-regenerates only those tokens and copies the rest from the input. Unedited content stays exact, and compute follows
-the size of the edit.
-
-## Models
-
-| Base model | Task | Weights | Status |
-|---|---|---|---|
-| Klein-9B ([FLUX.2 [klein] 9B](https://huggingface.co/black-forest-labs/FLUX.2-klein-9B)) | image | [revelio-klein-9b](https://huggingface.co/chih-hao-lin/revelio-klein-9b) | available |
-| Kontext ([FLUX.1 Kontext [dev]](https://huggingface.co/black-forest-labs/FLUX.1-Kontext-dev)) | image | [revelio-kontext-dev](https://huggingface.co/chih-hao-lin/revelio-kontext-dev) | available |
-| EditAnything ([Edit Anything v2](https://huggingface.co/Alissonerdx/EditAnything) on [LTX-2.5](https://huggingface.co/Lightricks/LTX-2.5)) | video | [revelio-ltx2-editanything](https://huggingface.co/chih-hao-lin/revelio-ltx2-editanything) | available |
+Revelio first predicts an **edit map**: the tokens the instruction will change, in one forward pass. 
+It then regenerates only those tokens and copies the rest from the input. Unedited content stays exact, and compute follows the size of the edit.
 
 ## Installation
 
-```bash
-git clone https://github.com/chih-hao-lin/revelio.git && cd revelio
-pip install -e ".[demo]"     # Python >= 3.10, PyTorch >= 2.8 with CUDA
-hf auth login                # the base models are gated: accept their licenses on Hugging Face first
-```
+1. Clone the repository.
 
-Video editing (EditAnything) runs on the official LTX-2 packages: `pip install -e ".[video]"`. They need torchaudio,
-so install torch, torchvision and torchaudio together from PyTorch's index for your CUDA version first, e.g.
-`pip install torch torchvision torchaudio --index-url https://download.pytorch.org/whl/cu128` (a torchaudio from PyPI
-can be built for another CUDA version and fail to load). They pin `transformers` to 5.8-5.14.
+   ```bash
+   git clone https://github.com/chih-hao-lin/revelio.git && cd revelio
+   ```
+
+2. Create an environment (Python >= 3.10).
+
+   ```bash
+   conda create -n revelio python=3.10 -y && conda activate revelio
+   ```
+
+3. Install PyTorch (>= 2.8) from PyTorch's index for your CUDA version. torchaudio is needed only for video editing,
+   but install it in the same command: a torchaudio from PyPI can be built for another CUDA version and fail to load.
+   To reproduce the paper bitwise, install the versions it ran on instead (see Notes).
+
+   ```bash
+   pip install torch torchvision torchaudio --index-url https://download.pytorch.org/whl/cu128
+   ```
+
+4. Install Revelio with the demo. For video editing (EditAnything), use `".[demo,video]"`: the `video` extra installs
+   the official LTX-2 packages, which pin `transformers` to 5.8-5.14.
+
+   ```bash
+   pip install -e ".[demo]"
+   ```
+
+5. Log in to Hugging Face. The base models are gated: accept the licenses of the ones you use
+   ([FLUX.2 [klein] 9B](https://huggingface.co/black-forest-labs/FLUX.2-klein-9B),
+   [FLUX.1 Kontext [dev]](https://huggingface.co/black-forest-labs/FLUX.1-Kontext-dev),
+   [LTX-2.5](https://huggingface.co/Lightricks/LTX-2.5)) on their pages first. The weights download on first use.
+
+   ```bash
+   hf auth login
+   ```
+
+## Models
+
+| Base model | Task | #Steps | Weights |
+|---|---|---|---|
+| Klein-9B ([FLUX.2 [klein] 9B](https://huggingface.co/black-forest-labs/FLUX.2-klein-9B)) | image | 4 | [revelio-klein-9b](https://huggingface.co/chih-hao-lin/revelio-klein-9b) |
+| Kontext ([FLUX.1 Kontext [dev]](https://huggingface.co/black-forest-labs/FLUX.1-Kontext-dev)) | image | 28 | [revelio-kontext-dev](https://huggingface.co/chih-hao-lin/revelio-kontext-dev) |
+| EditAnything ([Edit Anything v2](https://huggingface.co/Alissonerdx/EditAnything) on [LTX-2.5](https://huggingface.co/Lightricks/LTX-2.5)) | video | 8 | [revelio-ltx2-editanything](https://huggingface.co/chih-hao-lin/revelio-ltx2-editanything) |
+
 
 ## Usage
+### Image Editing
+
+```bash
+# Command line
+revelio-edit --weights chih-hao-lin/revelio-klein-9b --image input.jpg --prompt "Add a hot air balloon in the sky" --seed 0 --out out/
+# --map mask.png: edit inside a white mask instead of the predicted map
+```
 
 ```python
+# Python
 from PIL import Image
 from revelio import RevelioPipeline, map_overlay
 
@@ -53,19 +85,25 @@ Image.fromarray(map_overlay(out.src_rgb, out.k)).save("map.png")    # the predic
 # your own map: any (h, w) grid of 16 px tokens, 4 = edit, 0 = keep
 p = pipe.prepare(Image.open("input.jpg"))
 k = pipe.predict(p, "Add a UFO", seed=2).reshape(p.h, p.w)
-k[:, : p.w // 2] = 0                                                # keep the left half unchanged
+k[:, : p.w // 2] = 0   # keep the left half unchanged
 edit = pipe.execute(p, "Add a UFO", seed=2, k=k)
 
-# multi-turn: start the next edit from the output latents (no drift over many turns; Klein-9B)
+# multi-turn: start the next edit from the output latents
 r2 = pipe(Image.fromarray(out.edit), "Add a small fox", seed=1, latents=out.latents)
 ```
 
 Kontext works the same way: `RevelioPipeline.from_pretrained("chih-hao-lin/revelio-kontext-dev")` (the model is read
 from the weights). Its inputs are resized to the preferred Kontext resolution closest to their aspect ratio.
 
-### Video
+### Video Editing
+
+```bash
+# Command line
+revelio-edit --weights chih-hao-lin/revelio-ltx2-editanything --video input.mp4 --prompt "Add an elephant walking along the road." --seed 0 --out out/
+```
 
 ```python
+# Python
 from revelio import RevelioPipeline
 
 pipe = RevelioPipeline.from_pretrained("chih-hao-lin/revelio-ltx2-editanything")
@@ -74,15 +112,10 @@ out.save("edit.mp4")
 out.save_map("map.mp4")                                             # the predicted edit map, in orange
 ```
 
-Clips are edited at 704 x 384 and 73 frames (24 fps), as the LoRAs were trained: the edit takes a clip's first 3 s at 24
-fps (at another frame rate, the frame nearest in time, so the edit keeps the clip's speed), resized to cover 704 x 384
-and center-cropped (a portrait clip: its middle band). Shorter clips are refused. The map is a (10, 12, 22) grid of
-latent tokens (latent frames x rows x columns, 32 x 32 px each); pass your own as `pipe(video, prompt, seed, mask=...)`.
-It downloads LTX-2.5 (gated: accept its license on Hugging Face) and the EditAnything v2 LoRA.
-
-Command line: `revelio-edit --weights chih-hao-lin/revelio-klein-9b --image input.jpg --prompt "..." --seed 0 --out out/`
-(`--map mask.png` edits inside a white mask instead of the predicted map; `--video input.mp4` with the EditAnything
-weights).
+Clips are edited at 704 x 384 and 73 frames (24 fps), as the LoRAs were trained, and the input videos are preprocessed accordingly.
+It downloads LTX-2.5 (gated: accept its license on Hugging Face) and the EditAnything v2 LoRA. The video LoRAs were
+trained on insertion and replacement edits; other edits may work less
+reliably.
 
 ## Interactive demo
 
@@ -120,15 +153,10 @@ noise for image models; the text encoder's device and local LTX-2.5 files for vi
 predicted map as a mask, to touch up), **Revelio Edit (image)** and **Revelio Edit (video)** (the edit, its map as a
 mask and the orange overlay; an optional mask replaces the predicted map).
 
-The nodes run this package, so an image edit equals the Python API's and the CLI's. For video, ComfyUI's Load Video
-converts colors slightly differently from the CLI's reader, so an edit can differ slightly from
-`revelio-edit --video` on the same file. The model is loaded outside ComfyUI's model management, at the GPU memory in
-the Notes below, not through ComfyUI's fp8 / GGUF offloading: Klein-9B and Kontext need a 48 GB GPU, EditAnything
-32 GB. One model is kept loaded at a time. The video extra pins `transformers` to 5.8-5.14 and `huggingface_hub` below
-2 in ComfyUI's environment. Like ComfyUI's own FLUX nodes, the nodes do not filter content: the FLUX licenses require
-filtering outputs you distribute (see License).
 
-## Notes
+## Details
+<details>
+<summary><b>Notes</b>: GPU memory, speed, reproducing the paper's results</summary>
 
 - **GPU memory:** about 42 GB with Klein-9B and 41 GB with Kontext (a 48 GB GPU is enough). Inputs are resized to at
   most 1 megapixel. EditAnything holds the 22B transformer in fp8 and peaks at about 30 GB while editing; a new
@@ -153,7 +181,10 @@ filtering outputs you distribute (see License).
   gives the paper's maps and latents bitwise on an RTX PRO 6000 with PyTorch 2.10. The default (unmerged) gives the
   same maps and edits that differ slightly through bf16 rounding.
 
-## License
+</details>
+
+<details>
+<summary><b>License</b>: code Apache-2.0; weights under their base models' licenses</summary>
 
 The code is released under the [Apache License 2.0](LICENSE). The weights are derivatives of their base models and
 follow their licenses: Klein-9B is under the
@@ -167,6 +198,8 @@ use. The [EditAnything v2 LoRA](https://huggingface.co/Alissonerdx/EditAnything)
 `revelio/klein/dit.py` and `revelio/kontext/kv.py` adapt the FLUX.2 transformer and the FLUX.1 attention processor
 of [diffusers](https://github.com/huggingface/diffusers), and `revelio/video/sparse.py` the attention of
 [LTX-2](https://github.com/Lightricks/LTX-2) (all Apache-2.0).
+
+</details>
 
 ## Citation
 
